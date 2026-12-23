@@ -1,0 +1,267 @@
+
+const http = require('node:http');
+
+const {
+    cadastrarFornecedor,
+    listarFornecedores
+} = require('./fornecedores');
+const {
+    cadastrarProduto,
+    listarProdutos,
+    buscarProdutoPorId,
+    pesquisarProdutos,
+    buscarProdutoPorCodigo
+} = require('./produtos');
+const {
+    vincularFornecedor,
+    listarFornecedoresProduto
+} = require('./vinculos');
+const {
+    registrarMovimentacao,
+    listarMovimentacoes
+} = require('./movimentacoes');
+const servidor = http.createServer((req, res) => {
+
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+
+    if (req.method === 'GET' && req.url === '/') {
+        res.end(JSON.stringify({
+            mensagem: 'Sistema de Controle de Estoque funcionando!'
+        }));
+    }
+
+    else if (req.method === 'GET' && req.url === '/fornecedores') {
+        res.end(JSON.stringify(listarFornecedores()));
+    }
+
+    else if (req.method === 'POST' && req.url === '/fornecedores') {
+
+        let corpo = '';
+
+        req.on('data', parte => {
+            corpo += parte;
+        });
+
+        req.on('end', () => {
+            try {
+                const dados = JSON.parse(corpo);
+
+                const campos = [
+                    'nome_empresa',
+                    'cnpj',
+                    'endereco',
+                    'telefone',
+                    'email',
+                    'contato_principal'
+                ];
+
+                if (!dados || campos.some(campo =>
+                    typeof dados[campo] !== 'string' ||
+                    !dados[campo].trim()
+                )) {
+                    res.statusCode = 400;
+                    return res.end(JSON.stringify({
+                        erro: 'Preencha todos os campos obrigatórios.'
+                    }));
+                }
+
+                const resultado = cadastrarFornecedor(dados);
+
+                res.statusCode = 201;
+
+                res.end(JSON.stringify({
+                    mensagem: 'Fornecedor cadastrado com sucesso!',
+                    id: Number(resultado.lastInsertRowid)
+                }));
+
+            } catch (erro) {
+                res.statusCode = 400;
+
+                res.end(JSON.stringify({
+                    erro: 'Não foi possível cadastrar o fornecedor. Verifique os dados e o CNPJ.'
+                }));
+            }
+        });
+    }
+
+    else if (req.method === 'GET' && req.url === '/produtos') {
+        res.statusCode = 200;
+        res.end(JSON.stringify(listarProdutos()));
+    }
+
+    else if (req.method === 'POST' && req.url === '/produtos') {
+        let body = '';
+
+        req.on('data', chunk => {
+            body += chunk.toString();
+        });
+
+        req.on('end', () => {
+            try {
+                const dados = JSON.parse(body);
+
+                if (!dados.nome || !dados.categoria) {
+                    res.statusCode = 400;
+                    return res.end(JSON.stringify({
+                        erro: 'Nome e categoria são obrigatórios'
+                    }));
+                }
+
+                const resultado = cadastrarProduto(dados);
+
+                res.statusCode = 201;
+                res.end(JSON.stringify({
+                    mensagem: 'Produto cadastrado com sucesso!',
+                    id: Number(resultado.lastInsertRowid)
+                }));
+
+            } catch (erro) {
+                res.statusCode = 400;
+                res.end(JSON.stringify({
+                    erro: erro.message
+                }));
+            }
+        });
+    }
+
+    else if (req.method === 'POST' && req.url === '/vinculos') {
+        let body = '';
+
+        req.on('data', chunk => {
+            body += chunk.toString();
+        });
+
+        req.on('end', () => {
+            try {
+                const dados = JSON.parse(body);
+
+                vincularFornecedor(
+                    dados.produto_id,
+                    dados.fornecedor_id
+                );
+
+                res.statusCode = 201;
+
+                res.end(JSON.stringify({
+                    mensagem: 'Fornecedor vinculado com sucesso!'
+                }));
+
+            } catch (erro) {
+                res.statusCode = 400;
+
+                res.end(JSON.stringify({
+                    erro: erro.message
+                }));
+            }
+        });
+    }
+
+    else if (req.method === 'GET' && /^\/produtos\/\d+\/fornecedores$/.test(req.url)) {
+        try {
+            const produto_id = Number(req.url.split('/')[2]);
+
+            const fornecedores = listarFornecedoresProduto(produto_id);
+
+            res.end(JSON.stringify(fornecedores));
+
+        } catch (erro) {
+            res.statusCode = 400;
+
+            res.end(JSON.stringify({
+                erro: erro.message
+            }));
+        }
+    }
+        else if (req.method === 'GET' && req.url === '/movimentacoes') {
+        try {
+            const movimentacoes = listarMovimentacoes();
+
+            res.end(JSON.stringify(movimentacoes));
+        } catch (erro) {
+            res.statusCode = 500;
+
+            res.end(JSON.stringify({
+                erro: erro.message
+            }));
+        }
+    }
+
+    else if (req.method === 'POST' && req.url === '/movimentacoes') {
+        let body = '';
+
+        req.on('data', chunk => {
+            body += chunk.toString();
+        });
+
+        req.on('end', () => {
+            try {
+                const dados = JSON.parse(body);
+
+                registrarMovimentacao(dados);
+
+                res.statusCode = 201;
+
+                res.end(JSON.stringify({
+                    mensagem: 'Movimentação registrada com sucesso!'
+                }));
+            } catch (erro) {
+                res.statusCode = 400;
+
+                res.end(JSON.stringify({
+                    erro: erro.message
+                }));
+            }
+        });
+    }
+    else if (req.method === 'GET' &&
+    req.url.startsWith('/produtos/pesquisa?')) {
+
+    const url = new URL(req.url, 'http://localhost:3000');
+    const nome = url.searchParams.get('nome') || '';
+
+    res.end(JSON.stringify(pesquisarProdutos(nome)));
+}
+
+else if (req.method === 'GET' &&
+    req.url.startsWith('/produtos/codigo/')) {
+
+    const codigo = decodeURIComponent(req.url.split('/')[3]);
+    const produto = buscarProdutoPorCodigo(codigo);
+
+    if (!produto) {
+        res.statusCode = 404;
+        res.end(JSON.stringify({
+            erro: 'Produto não encontrado'
+        }));
+    } else {
+        res.end(JSON.stringify(produto));
+    }
+}
+
+else if (req.method === 'GET' &&
+    /^\/produtos\/\d+$/.test(req.url)) {
+
+    const id = Number(req.url.split('/')[2]);
+    const produto = buscarProdutoPorId(id);
+
+    if (!produto) {
+        res.statusCode = 404;
+        res.end(JSON.stringify({
+            erro: 'Produto não encontrado'
+        }));
+    } else {
+        res.end(JSON.stringify(produto));
+    }
+}
+    else {
+        res.statusCode = 404;
+
+        res.end(JSON.stringify({
+            erro: 'Rota não encontrada'
+        }));
+    }
+});
+
+servidor.listen(3000, 'localhost', () => {
+    console.log('Servidor rodando em http://localhost:3000');
+});
