@@ -262,6 +262,8 @@ else if (req.method === 'GET' &&
     }
 });
 
-servidor.listen(3000, 'localhost', () => {
-    console.log('Servidor rodando em http://localhost:3000');
+const PORT = process.env.PORT || 3000;
+
+servidor.listen(PORT, '0.0.0.0', () => {
+    console.log(`Servidor rodando na porta ${PORT}`);
 });
