@@ -16,7 +16,9 @@ const {
     buscarProdutoPorCodigo,
     atualizarProduto,
     desativarProduto,
-    reativarProduto
+    reativarProduto,
+    listarProdutosEstoqueBaixo,
+    listarProdutosProximosVencimento
 } = require('./produtos');
 const {
     vincularFornecedor,
@@ -199,6 +201,42 @@ const servidor = http.createServer((req, res) => {
     else if (req.method === 'GET' && req.url === '/produtos') {
         res.statusCode = 200;
         res.end(JSON.stringify(listarProdutos()));
+    }
+
+
+    else if (req.method === 'GET' &&
+        /^\/produtos\/(estoque-baixo|proximos-vencimento)(\?|$)/.test(req.url)) {
+
+        const url = new URL(req.url, 'http://localhost:3000');
+        const estoqueBaixo = url.pathname === '/produtos/estoque-baixo';
+        const parametro = estoqueBaixo ? 'limite' : 'dias';
+        const padrao = estoqueBaixo ? 10 : 30;
+        const maximo = estoqueBaixo ? Number.MAX_SAFE_INTEGER : 3650;
+        const valores = url.searchParams.getAll(parametro);
+        const valor = valores.length ? Number(valores[0]) : padrao;
+
+        if (valores.length > 1 ||
+            (valores.length === 1 && !/^\d+$/.test(valores[0])) ||
+            !Number.isSafeInteger(valor) || valor < 0 || valor > maximo) {
+            res.statusCode = 400;
+            return res.end(JSON.stringify({
+                erro: 'O parâmetro ' + parametro +
+                    ' deve ser um inteiro entre 0 e ' + maximo
+            }));
+        }
+
+        try {
+            const produtos = estoqueBaixo
+                ? listarProdutosEstoqueBaixo(valor)
+                : listarProdutosProximosVencimento(valor);
+            res.statusCode = 200;
+            res.end(JSON.stringify(produtos));
+        } catch (erro) {
+            res.statusCode = 500;
+            res.end(JSON.stringify({
+                erro: 'Não foi possível consultar os alertas de estoque'
+            }));
+        }
     }
 
     else if (req.method === 'POST' && req.url === '/produtos') {
