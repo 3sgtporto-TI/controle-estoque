@@ -53,11 +53,33 @@ function buscarProdutoPorCodigo(codigo) {
         WHERE codigo_barras = ?
     `).get(codigo);
 }
+function atualizarProduto(id, dados) {
+    const comando = db.prepare(`
+        UPDATE produtos
+        SET nome = ?,
+            codigo_barras = ?,
+            descricao = ?,
+            categoria = ?,
+            data_validade = ?,
+            imagem = ?
+        WHERE id = ?
+    `);
 
+    return comando.run(
+        dados.nome,
+        dados.codigo_barras ?? null,
+        dados.descricao ?? null,
+        dados.categoria ?? null,
+        dados.data_validade ?? null,
+        dados.imagem ?? null,
+        id
+    );
+}
 module.exports = {
     cadastrarProduto,
     listarProdutos,
     buscarProdutoPorId,
     pesquisarProdutos,
-    buscarProdutoPorCodigo
+    buscarProdutoPorCodigo,
+    atualizarProduto
 };

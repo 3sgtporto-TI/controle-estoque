@@ -10,7 +10,8 @@ const {
     listarProdutos,
     buscarProdutoPorId,
     pesquisarProdutos,
-    buscarProdutoPorCodigo
+    buscarProdutoPorCodigo,
+    atualizarProduto
 } = require('./produtos');
 const {
     vincularFornecedor,
@@ -253,7 +254,64 @@ else if (req.method === 'GET' &&
         res.end(JSON.stringify(produto));
     }
 }
-    else {
+else if (req.method === 'PUT' &&
+    /^\/produtos\/\d+$/.test(req.url)) {
+
+    const id = Number(req.url.split('/')[2]);
+
+    let body = '';
+
+    req.on('data', chunk => {
+        body += chunk.toString();
+    });
+
+    req.on('end', () => {
+        let dados;
+
+        try {
+            dados = JSON.parse(body);
+        } catch (erro) {
+            res.statusCode = 400;
+            return res.end(JSON.stringify({
+                erro: 'JSON inválido'
+            }));
+        }
+
+        if (!dados || typeof dados.nome !== 'string' ||
+            !dados.nome.trim()) {
+
+            res.statusCode = 400;
+            return res.end(JSON.stringify({
+                erro: 'O nome do produto é obrigatório'
+            }));
+        }
+
+        try {
+            const produto = buscarProdutoPorId(id);
+
+            if (!produto) {
+                res.statusCode = 404;
+                return res.end(JSON.stringify({
+                    erro: 'Produto não encontrado'
+                }));
+            }
+
+            atualizarProduto(id, dados);
+
+            res.statusCode = 200;
+            res.end(JSON.stringify({
+                mensagem: 'Produto atualizado com sucesso!'
+            }));
+
+        } catch (erro) {
+            res.statusCode = 500;
+            res.end(JSON.stringify({
+                erro: 'Erro ao atualizar produto'
+            }));
+        }
+    });
+} 
+else {
         res.statusCode = 404;
 
         res.end(JSON.stringify({
