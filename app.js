@@ -3,7 +3,10 @@ const http = require('node:http');
 
 const {
     cadastrarFornecedor,
-    listarFornecedores
+    listarFornecedores,
+    buscarFornecedorPorId,
+    atualizarFornecedor,
+    excluirFornecedor
 } = require('./fornecedores');
 const {
     cadastrarProduto,
@@ -36,7 +39,113 @@ const servidor = http.createServer((req, res) => {
     else if (req.method === 'GET' && req.url === '/fornecedores') {
         res.end(JSON.stringify(listarFornecedores()));
     }
+    else if (req.method === 'GET' &&
+        /^\/fornecedores\/\d+$/.test(req.url)) {
 
+        const id = Number(req.url.split('/')[2]);
+        const fornecedor = buscarFornecedorPorId(id);
+
+        if (!fornecedor) {
+            res.statusCode = 404;
+            return res.end(JSON.stringify({
+                erro: 'Fornecedor não encontrado'
+            }));
+        }
+
+        res.statusCode = 200;
+        res.end(JSON.stringify(fornecedor));
+    }
+
+    else if (req.method === 'PUT' &&
+        /^\/fornecedores\/\d+$/.test(req.url)) {
+
+        const id = Number(req.url.split('/')[2]);
+        let corpo = '';
+
+        req.on('data', parte => {
+            corpo += parte;
+        });
+
+        req.on('end', () => {
+            try {
+                const dados = JSON.parse(corpo);
+
+                if (!buscarFornecedorPorId(id)) {
+                    res.statusCode = 404;
+                    return res.end(JSON.stringify({
+                        erro: 'Fornecedor não encontrado'
+                    }));
+                }
+
+                const campos = [
+                    'nome_empresa',
+                    'cnpj',
+                    'endereco',
+                    'telefone',
+                    'email',
+                    'contato_principal'
+                ];
+
+                if (campos.some(campo =>
+                    typeof dados[campo] !== 'string' ||
+                    !dados[campo].trim())) {
+
+                    res.statusCode = 400;
+                    return res.end(JSON.stringify({
+                        erro: 'Todos os campos são obrigatórios'
+                    }));
+                }
+
+                atualizarFornecedor(id, dados);
+
+                res.statusCode = 200;
+                res.end(JSON.stringify({
+                    mensagem: 'Fornecedor atualizado com sucesso!'
+                }));
+
+            } catch (erro) {
+                res.statusCode = 400;
+                res.end(JSON.stringify({
+                    erro: erro.message
+                }));
+            }
+        });
+    }
+
+    else if (req.method === 'DELETE' &&
+        /^\/fornecedores\/\d+$/.test(req.url)) {
+
+        const id = Number(req.url.split('/')[2]);
+
+        try {
+            if (!buscarFornecedorPorId(id)) {
+                res.statusCode = 404;
+                return res.end(JSON.stringify({
+                    erro: 'Fornecedor não encontrado'
+                }));
+            }
+
+            const resultado = excluirFornecedor(id);
+
+            if (Number(resultado.changes) === 0) {
+                res.statusCode = 409;
+                return res.end(JSON.stringify({
+                    erro: 'Fornecedor vinculado a produtos'
+                }));
+            }
+
+            res.statusCode = 200;
+            res.end(JSON.stringify({
+                mensagem: 'Fornecedor excluído com sucesso!'
+            }));
+
+        } catch (erro) {
+            res.statusCode = 500;
+            res.end(JSON.stringify({
+                erro: 'Erro ao excluir fornecedor'
+            }));
+        }
+    }
     else if (req.method === 'POST' && req.url === '/fornecedores') {
 
         let corpo = '';
