@@ -24,6 +24,7 @@ db.exec(`
         nome TEXT NOT NULL,
         codigo_barras TEXT UNIQUE,
         descricao TEXT NOT NULL,
+        preco REAL NOT NULL DEFAULT 0 CHECK (preco >= 0),
         quantidade INTEGER DEFAULT 0
             CHECK (quantidade >= 0),
         categoria TEXT NOT NULL,
@@ -71,6 +72,20 @@ if (!possuiAtivo) {
         DEFAULT 1 CHECK (ativo IN (0, 1))
     `);
 }
+
+const possuiPreco = colunasProdutos.some(
+    coluna => coluna.name === 'preco'
+);
+
+if (!possuiPreco) {
+    db.exec(`
+        ALTER TABLE produtos
+        ADD COLUMN preco REAL NOT NULL
+        DEFAULT 0 CHECK (preco >= 0)
+    `);
+}
+
+
 console.log('Banco de dados criado com sucesso!');
 
 module.exports = db;

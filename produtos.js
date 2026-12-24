@@ -1,29 +1,33 @@
 
 const db = require('./database');
 
+
 function cadastrarProduto(dados) {
     const comando = db.prepare(`
         INSERT INTO produtos (
             nome,
             codigo_barras,
             descricao,
+            preco,
             quantidade,
             categoria,
             data_validade,
             imagem
-        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     return comando.run(
         dados.nome,
         dados.codigo_barras ?? null,
         dados.descricao,
+        dados.preco ?? 0,
         dados.quantidade ?? 0,
         dados.categoria,
         dados.data_validade ?? null,
         dados.imagem ?? null
     );
 }
+
 
 function listarProdutos() {
     return db.prepare(`
@@ -59,6 +63,7 @@ function atualizarProduto(id, dados) {
         SET nome = ?,
             codigo_barras = ?,
             descricao = ?,
+            preco = COALESCE(?, preco),
             categoria = ?,
             data_validade = ?,
             imagem = ?
@@ -69,6 +74,7 @@ function atualizarProduto(id, dados) {
         dados.nome,
         dados.codigo_barras ?? null,
         dados.descricao ?? null,
+        dados.preco ?? null,
         dados.categoria ?? null,
         dados.data_validade ?? null,
         dados.imagem ?? null,
