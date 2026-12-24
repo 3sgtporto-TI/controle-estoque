@@ -11,7 +11,9 @@ const {
     buscarProdutoPorId,
     pesquisarProdutos,
     buscarProdutoPorCodigo,
-    atualizarProduto
+    atualizarProduto,
+    desativarProduto,
+    reativarProduto
 } = require('./produtos');
 const {
     vincularFornecedor,
@@ -311,6 +313,61 @@ else if (req.method === 'PUT' &&
         }
     });
 } 
+else if (
+    req.method === 'PATCH' &&
+    /^\/produtos\/\d+\/desativar$/.test(req.url)
+) {
+    const id = Number(req.url.split('/')[2]);
+
+    try {
+        const resultado = desativarProduto(id);
+
+        if (resultado.changes === 0) {
+            res.statusCode = 404;
+            res.end(JSON.stringify({
+                erro: 'Produto não encontrado'
+            }));
+        } else {
+            res.statusCode = 200;
+            res.end(JSON.stringify({
+                mensagem: 'Produto desativado com sucesso!'
+            }));
+        }
+    } catch (erro) {
+        res.statusCode = 500;
+        res.end(JSON.stringify({
+            erro: 'Erro ao desativar produto'
+        }));
+    }
+}
+
+else if (
+    req.method === 'PATCH' &&
+    /^\/produtos\/\d+\/reativar$/.test(req.url)
+) {
+    const id = Number(req.url.split('/')[2]);
+
+    try {
+        const resultado = reativarProduto(id);
+
+        if (resultado.changes === 0) {
+            res.statusCode = 404;
+            res.end(JSON.stringify({
+                erro: 'Produto não encontrado'
+            }));
+        } else {
+            res.statusCode = 200;
+            res.end(JSON.stringify({
+                mensagem: 'Produto reativado com sucesso!'
+            }));
+        }
+    } catch (erro) {
+        res.statusCode = 500;
+        res.end(JSON.stringify({
+            erro: 'Erro ao reativar produto'
+        }));
+    }
+}
 else {
         res.statusCode = 404;
 

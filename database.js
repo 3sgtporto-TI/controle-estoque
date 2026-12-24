@@ -28,7 +28,9 @@ db.exec(`
             CHECK (quantidade >= 0),
         categoria TEXT NOT NULL,
         data_validade TEXT,
-        imagem TEXT
+       imagem TEXT,
+       ativo INTEGER NOT NULL DEFAULT 1 
+       CHECK (ativo IN (0, 1))
     );
 
     CREATE TABLE IF NOT EXISTS produto_fornecedor (
@@ -54,6 +56,21 @@ db.exec(`
             REFERENCES produtos(id)
     );
 `);
+const colunasProdutos = db.prepare(
+    'PRAGMA table_info(produtos)'
+).all();
+
+const possuiAtivo = colunasProdutos.some(
+    coluna => coluna.name === 'ativo'
+);
+
+if (!possuiAtivo) {
+    db.exec(`
+        ALTER TABLE produtos
+        ADD COLUMN ativo INTEGER NOT NULL
+        DEFAULT 1 CHECK (ativo IN (0, 1))
+    `);
+}
 console.log('Banco de dados criado com sucesso!');
 
 module.exports = db;

@@ -75,11 +75,28 @@ function atualizarProduto(id, dados) {
         id
     );
 }
+function desativarProduto(id) {
+    return db.prepare(`
+        UPDATE produtos
+        SET ativo = 0
+        WHERE id = ?
+    `).run(id);
+}
+
+function reativarProduto(id) {
+    return db.prepare(`
+        UPDATE produtos
+        SET ativo = 1
+        WHERE id = ?
+    `).run(id);
+}
 module.exports = {
     cadastrarProduto,
     listarProdutos,
     buscarProdutoPorId,
     pesquisarProdutos,
     buscarProdutoPorCodigo,
-    atualizarProduto
+    atualizarProduto,
+    desativarProduto,
+    reativarProduto
 };
