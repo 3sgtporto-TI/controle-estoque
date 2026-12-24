@@ -96,7 +96,29 @@ function reativarProduto(id) {
         WHERE id = ?
     `).run(id);
 }
+
+function listarProdutosEstoqueBaixo(limite) {
+    return db.prepare(`
+        SELECT * FROM produtos
+        WHERE ativo = 1 AND quantidade <= ?
+        ORDER BY quantidade ASC, nome ASC, id ASC
+    `).all(limite);
+}
+
+function listarProdutosProximosVencimento(dias) {
+    return db.prepare(`
+        SELECT * FROM produtos
+        WHERE ativo = 1 AND quantidade > 0
+          AND date(data_validade) = data_validade
+          AND data_validade BETWEEN date('now', '-3 hours')
+              AND date('now', '-3 hours', '+' || ? || ' days')
+        ORDER BY data_validade ASC, nome ASC, id ASC
+    `).all(dias);
+}
+
 module.exports = {
+    listarProdutosEstoqueBaixo,
+    listarProdutosProximosVencimento,
     cadastrarProduto,
     listarProdutos,
     buscarProdutoPorId,
