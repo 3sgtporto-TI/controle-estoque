@@ -2,6 +2,7 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const { autenticar } = require('./auth');
 
 const arquivosPainel = {
     '/painel': ['index.html', 'text/html; charset=utf-8'],
@@ -55,6 +56,8 @@ const servidor = http.createServer((req, res) => {
         });
         return;
     }
+
+    if (autenticar(req, res)) return;
 
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
 

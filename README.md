@@ -38,7 +38,74 @@ que o servidor seja iniciado também com `node app.js`.
 
 Painel: https://controle-estoque-dpom.onrender.com/painel
 
-Este é um projeto acadêmico. Ainda não há autenticação, controle por lote nem
-persistência garantida no plano gratuito do Render. Não utilize dados reais ou
-sensíveis na instância pública. Antes de produção, adicione autenticação,
-autorização, armazenamento persistente e backups.
+## Autenticação e modos de execução
+
+A aplicação tem dois modos:
+
+- **Demonstração (padrão):** acesso público a todas as rotas, preservando as chamadas
+  REST já entregues para avaliação. A interface destaca que deve usar somente
+  dados fictícios. Não é um modo seguro para dados reais.
+- **Protegido:** apenas a página de login, os arquivos do painel, a rota de
+  disponibilidade `GET /` e o estado da autenticação ficam públicos. As rotas
+  de negócio exigem uma sessão válida; alterações também exigem um token CSRF.
+
+Para ativar localmente, crie um arquivo `.env` na pasta do projeto (ignorado
+pelo Git) e insira:
+
+```dotenv
+ESTOQUE_AUTH_MODE=required
+ESTOQUE_ADMIN_USER=admin
+ESTOQUE_ADMIN_PASSWORD=SUBSTITUA_POR_UMA_SENHA_FORTE
+```
+
+Escolha uma senha exclusiva com pelo menos 12 caracteres (preferencialmente
+gerada por um gerenciador de senhas). Não use a senha ilustrativa acima.
+Execute `node --env-file=.env app.js` e acesse /painel.
+
+No Render, configure as mesmas três variáveis de ambiente pelo painel do
+serviço, sem colocá-las no repositório. Configure em conjunto e faça o
+redeploy. A aplicação ativa cookies Secure no ambiente Render; em outras
+hospedagens HTTPS use `ESTOQUE_SECURE_COOKIE=true`. Não ative esse flag
+para testes locais em HTTP. Definir `ESTOQUE_AUTH_MODE=required` sem senha
+válida faz o servidor falhar na inicialização, evitando acesso público por
+engano. A proteção também é ativada automaticamente se a senha for definida
+sem um modo explícito.
+
+**Atenção à avaliação:** mantenha o modo demonstração enquanto o professor
+precisar fazer chamadas públicas. Ao ativar o modo protegido, as chamadas
+REST antigas sem sessão retornarão 401.
+
+### Endpoints de autenticação
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | /auth/status | Estado da autenticação e token CSRF da sessão autenticada |
+| POST | /auth/login | JSON com `usuario` e `senha`; cria cookie de sessão |
+| POST | /auth/logout | Invalida a sessão; exige cookie e cabeçalho `X-CSRF-Token` |
+
+Em modo protegido, um cliente REST deve guardar o cookie retornado pelo
+login, usar o valor `csrf` da resposta no cabeçalho `X-CSRF-Token` ao
+alterar registros e enviar o cookie nas consultas. A interface React faz isso
+automaticamente. Não há tokens de sessão no armazenamento local do navegador.
+
+O protótipo possui uma conta administrativa configurada pelo ambiente,
+sessões opacas em memória (30 min de inatividade, 8 h de duração máxima),
+cookies HttpOnly/SameSite/HTTPS e limite global de tentativas de login.
+Reiniciar o processo encerra as sessões. A proteção não inclui múltiplos
+usuários, papéis, recuperação de senha, auditoria nem autenticação multifator.
+
+Referência de boas práticas: [OWASP Session Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)
+e [OWASP CSRF Prevention](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html).
+
+## Testes
+
+`npm test` executa os testes de autenticação, modo público, CSRF, encerramento
+de sessão e limite de tentativas, utilizando cópias temporárias do banco.
+
+## Limitações atuais
+
+Este é um projeto acadêmico. O controle por lote e a persistência garantida
+do banco ainda não foram implementados. Antes de produção, configure
+autenticação, autorização por papéis, armazenamento persistente, backups,
+HTTPS e monitoração; realize revisão de segurança e privacidade. Não utilize
+dados reais ou sensíveis na instância pública de demonstração.
