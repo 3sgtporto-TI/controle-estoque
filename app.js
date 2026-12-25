@@ -3,6 +3,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { autenticar } = require('./auth');
+const { cadastrarLote, listarLotes, lotesProximosVencimento, lotesVencidos } = require('./lotes');
 
 const arquivosPainel = {
     '/painel': ['index.html', 'text/html; charset=utf-8'],
@@ -296,6 +297,11 @@ const servidor = http.createServer((req, res) => {
                         erro: 'O preço deve ser um número maior ou igual a zero'
                     }));
                 }
+                if (dados.quantidade !== undefined &&
+                    (!Number.isSafeInteger(dados.quantidade) || dados.quantidade < 0)) {
+                    res.statusCode = 400;
+                    return res.end(JSON.stringify({erro: 'Quantidade deve ser um inteiro não negativo'}));
+                }
                 const resultado = cadastrarProduto(dados);
 
                 res.statusCode = 201;
@@ -388,6 +394,59 @@ const servidor = http.createServer((req, res) => {
             res.statusCode = 500;
             res.end(JSON.stringify({erro: 'Não foi possível consultar os produtos'}));
         }
+    }
+
+    else if (req.method === 'GET' && req.url === '/lotes') {
+        res.end(JSON.stringify(listarLotes()));
+    }
+
+    else if (req.method === 'GET' && /^\/produtos\/\d+\/lotes$/.test(req.url)) {
+        const id = Number(req.url.split('/')[2]);
+        if (!buscarProdutoPorId(id)) {
+            res.statusCode = 404;
+            return res.end(JSON.stringify({erro: 'Produto não encontrado'}));
+        }
+        res.end(JSON.stringify(listarLotes(id)));
+    }
+
+    else if (req.method === 'GET' && /^\/lotes\/proximos-vencimento(\?|$)/.test(req.url)) {
+        const valores = new URL(req.url, 'http://localhost:3000').searchParams.getAll('dias');
+        const dias = valores.length ? Number(valores[0]) : 30;
+        if (valores.length > 1 || (valores.length && !/^\d+$/.test(valores[0])) ||
+            !Number.isSafeInteger(dias) || dias < 0 || dias > 3650) {
+            res.statusCode = 400;
+            return res.end(JSON.stringify({erro: 'O parâmetro dias deve ser um inteiro de 0 a 3650.'}));
+        }
+        res.end(JSON.stringify(lotesProximosVencimento(dias)));
+    }
+
+    else if (req.method === 'GET' && req.url === '/lotes/vencidos') {
+        res.end(JSON.stringify(lotesVencidos()));
+    }
+
+    else if (req.method === 'POST' && req.url === '/lotes') {
+        const partes = [];
+        let tamanho = 0;
+        let encerrado = false;
+        req.on('data', parte => {
+            tamanho += parte.length;
+            if (tamanho > 16384 && !encerrado) {
+                encerrado = true;
+                res.statusCode = 413;
+                res.end(JSON.stringify({erro: 'Requisição muito grande'}));
+            } else if (!encerrado) partes.push(parte);
+        });
+        req.on('end', () => {
+            if (encerrado) return;
+            try {
+                const resultado = cadastrarLote(JSON.parse(Buffer.concat(partes).toString('utf8')));
+                res.statusCode = 201;
+                res.end(JSON.stringify(resultado));
+            } catch (erro) {
+                res.statusCode = 400;
+                res.end(JSON.stringify({erro: erro.message}));
+            }
+        });
     }
 
     else if (req.method === 'GET' && req.url === '/movimentacoes') {

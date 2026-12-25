@@ -86,6 +86,30 @@ if (!possuiPreco) {
 }
 
 
+// Migração aditiva: produtos existentes continuam com o saldo original.
+db.exec(`
+    CREATE TABLE IF NOT EXISTS lotes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        produto_id INTEGER NOT NULL REFERENCES produtos(id),
+        codigo TEXT NOT NULL,
+        data_validade TEXT NOT NULL,
+        quantidade INTEGER NOT NULL DEFAULT 0 CHECK (quantidade >= 0),
+        quantidade_inicial INTEGER NOT NULL CHECK (quantidade_inicial >= 0),
+        origem TEXT NOT NULL CHECK (origem IN ('entrada', 'saldo')),
+        criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (produto_id, codigo)
+    );
+    CREATE INDEX IF NOT EXISTS idx_lotes_produto_validade
+        ON lotes(produto_id, data_validade, id);
+`);
+const colunasMovimentacoes = db.prepare('PRAGMA table_info(movimentacoes)').all();
+if (!colunasMovimentacoes.some(c => c.name === 'lote_id')) {
+    db.exec('ALTER TABLE movimentacoes ADD COLUMN lote_id INTEGER REFERENCES lotes(id)');
+}
+if (!colunasMovimentacoes.some(c => c.name === 'motivo')) {
+    db.exec('ALTER TABLE movimentacoes ADD COLUMN motivo TEXT');
+}
+
 console.log('Banco de dados criado com sucesso!');
 
 module.exports = db;

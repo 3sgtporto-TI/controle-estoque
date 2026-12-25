@@ -108,7 +108,9 @@ function listarProdutosEstoqueBaixo(limite) {
 function listarProdutosProximosVencimento(dias) {
     return db.prepare(`
         SELECT * FROM produtos
-        WHERE ativo = 1 AND quantidade > 0
+        WHERE ativo = 1 AND quantidade > (
+              SELECT COALESCE(SUM(lotes.quantidade), 0) FROM lotes WHERE lotes.produto_id = produtos.id
+          )
           AND date(data_validade) = data_validade
           AND data_validade BETWEEN date('now', '-3 hours')
               AND date('now', '-3 hours', '+' || ? || ' days')

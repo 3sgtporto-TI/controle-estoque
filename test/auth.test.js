@@ -11,7 +11,7 @@ const testPassword = 'senha-ficticia-de-teste-2026';
 
 async function server(t, mode, extra = {}) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'estoque-teste-'));
-    for (const file of ['app.js','auth.js','database.js','produtos.js','fornecedores.js','vinculos.js','movimentacoes.js']) {
+    for (const file of ['app.js','auth.js','database.js','produtos.js','fornecedores.js','vinculos.js','movimentacoes.js','lotes.js']) {
         fs.copyFileSync(path.join(root,file),path.join(dir,file));
     }
     fs.cpSync(path.join(root,'frontend'),path.join(dir,'frontend'),{recursive:true});

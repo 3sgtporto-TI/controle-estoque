@@ -23,16 +23,73 @@ que o servidor seja iniciado também com `node app.js`.
 - Fornecedores: cadastrar, pesquisar, editar e excluir (quando não vinculados).
 - Associações: vincular, desvincular e consultar por produto ou fornecedor.
 - Movimentações: entradas, saídas, histórico e atualização do saldo.
-- Alertas: estoque baixo e validade próxima com parâmetros configuráveis.
+- Alertas: estoque baixo, validade próxima e lotes vencidos.
+- Lotes: registro de validade, entradas, atribuição de saldo existente e saídas com motivo.
 
 ## Rotas complementares
 
 | Método | Rota | Descrição |
 |---|---|---|
 | GET | /produtos/estoque-baixo?limite=10 | Estoque ativo abaixo ou igual ao limite |
-| GET | /produtos/proximos-vencimento?dias=30 | Validade próxima de produtos ativos |
+| GET | /produtos/proximos-vencimento?dias=30 | Validade próxima de produtos ativos com saldo sem lote |
+| GET | /lotes | Todos os lotes em ordem de vencimento |
+| POST | /lotes | Cadastrar lote por entrada ou atribuição do saldo existente |
+| GET | /produtos/:id/lotes | Lotes de um produto |
+| GET | /lotes/proximos-vencimento?dias=30 | Lotes com saldo próximos do vencimento |
+| GET | /lotes/vencidos | Lotes vencidos com saldo |
 | GET | /fornecedores/:id/produtos | Produtos associados ao fornecedor |
 | DELETE | /vinculos/:produto_id/:fornecedor_id | Remover associação |
+
+## Controle por lote e FEFO
+
+O saldo total do produto inclui o saldo de todos os seus lotes e as unidades
+ainda sem lote. A migração cria as tabelas e colunas sem apagar dados.
+
+Exemplo de registro de uma nova entrada (substitua o ID e o vencimento por
+valores válidos do seu banco de teste):
+
+```http
+POST /lotes
+Content-Type: application/json
+
+{
+  "produto_id": 1,
+  "codigo": "L-2027-01",
+  "data_validade": "2027-12-31",
+  "quantidade": 12,
+  "origem": "entrada"
+}
+```
+
+Ao utilizar `origem: "saldo"`, a quantidade é atribuída a um lote a partir
+do saldo já existente, sem somar novamente o estoque total nem criar uma
+entrada fictícia. O código do lote é único por produto.
+
+Para uma saída vinculada ao lote, use `POST /movimentacoes`:
+
+```json
+{
+  "produto_id": 1,
+  "lote_id": 1,
+  "tipo": "saida",
+  "quantidade": 2,
+  "motivo": "venda",
+  "observacao": "Saída de teste"
+}
+```
+
+O parâmetro `lote_id` é opcional: sem ele, entradas e saídas movimentam
+somente o saldo sem lote. A operação é transacional, e uma saída não pode
+exceder o saldo disponível. O histórico identifica lote e motivo da saída.
+Os motivos disponíveis são venda, perda, descarte, ajuste e outro.
+
+O painel lista lotes por validade e sugere o primeiro lote não vencido com
+saldo (FEFO: primeiro que vence, primeiro que sai); a seleção é confirmada
+pelo operador. Lotes vencidos com saldo aparecem em alerta separado e só
+podem sair por descarte ou perda, com observação obrigatória. Não é
+permitida nova entrada em lote vencido. A validade é uma data de calendário
+usando a referência de Brasília (UTC-3), inclusive no próprio dia indicado.
+A rota de validade por produto continua disponível para o saldo sem lote.
 
 ## Hospedagem
 
@@ -100,12 +157,12 @@ e [OWASP CSRF Prevention](https://cheatsheetseries.owasp.org/cheatsheets/Cross-S
 ## Testes
 
 `npm test` executa os testes de autenticação, modo público, CSRF, encerramento
-de sessão e limite de tentativas, utilizando cópias temporárias do banco.
+de sessão, limite de tentativas, migração e integridade de lotes, utilizando cópias temporárias do banco.
 
 ## Limitações atuais
 
-Este é um projeto acadêmico. O controle por lote e a persistência garantida
-do banco ainda não foram implementados. Antes de produção, configure
+Este é um projeto acadêmico. A persistência garantida do banco, os relatórios
+gerenciais e a política de backup ainda precisam ser implementados. Antes de produção, configure
 autenticação, autorização por papéis, armazenamento persistente, backups,
 HTTPS e monitoração; realize revisão de segurança e privacidade. Não utilize
 dados reais ou sensíveis na instância pública de demonstração.
