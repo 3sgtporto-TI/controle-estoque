@@ -1,5 +1,14 @@
 
 const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const arquivosPainel = {
+    '/painel': ['index.html', 'text/html; charset=utf-8'],
+    '/painel/': ['index.html', 'text/html; charset=utf-8'],
+    '/painel/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+    '/painel/estilos.css': ['estilos.css', 'text/css; charset=utf-8']
+};
 
 const {
     cadastrarFornecedor,
@@ -22,13 +31,30 @@ const {
 } = require('./produtos');
 const {
     vincularFornecedor,
-    listarFornecedoresProduto
+    listarFornecedoresProduto,
+    desassociarFornecedor,
+    listarProdutosFornecedor
 } = require('./vinculos');
 const {
     registrarMovimentacao,
     listarMovimentacoes
 } = require('./movimentacoes');
 const servidor = http.createServer((req, res) => {
+
+    const arquivoPainel = Object.hasOwn(arquivosPainel, req.url)
+        ? arquivosPainel[req.url] : null;
+    if (req.method === 'GET' && arquivoPainel) {
+        const [nome, tipo] = arquivoPainel;
+        fs.readFile(path.join(__dirname, 'frontend', nome), (erro, conteudo) => {
+            if (erro) {
+                res.writeHead(503, {'Content-Type': 'text/plain; charset=utf-8'});
+                return res.end('Interface indisponível. Execute npm run build.');
+            }
+            res.writeHead(200, {'Content-Type': tipo, 'Cache-Control': 'no-cache'});
+            res.end(conteudo);
+        });
+        return;
+    }
 
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
 
@@ -332,6 +358,35 @@ const servidor = http.createServer((req, res) => {
             }));
         }
     }
+    else if (req.method === 'DELETE' && /^\/vinculos\/\d+\/\d+$/.test(req.url)) {
+        try {
+            const [, , produto_id, fornecedor_id] = req.url.split('/');
+            const resultado = desassociarFornecedor(Number(produto_id), Number(fornecedor_id));
+            if (Number(resultado.changes) === 0) {
+                res.statusCode = 404;
+                return res.end(JSON.stringify({erro: 'Vínculo não encontrado'}));
+            }
+            res.end(JSON.stringify({mensagem: 'Vínculo removido com sucesso!'}));
+        } catch (erro) {
+            res.statusCode = 400;
+            res.end(JSON.stringify({erro: 'Não foi possível remover o vínculo'}));
+        }
+    }
+
+    else if (req.method === 'GET' && /^\/fornecedores\/\d+\/produtos$/.test(req.url)) {
+        try {
+            const fornecedor_id = Number(req.url.split('/')[2]);
+            if (!buscarFornecedorPorId(fornecedor_id)) {
+                res.statusCode = 404;
+                return res.end(JSON.stringify({erro: 'Fornecedor não encontrado'}));
+            }
+            res.end(JSON.stringify(listarProdutosFornecedor(fornecedor_id)));
+        } catch (erro) {
+            res.statusCode = 500;
+            res.end(JSON.stringify({erro: 'Não foi possível consultar os produtos'}));
+        }
+    }
+
     else if (req.method === 'GET' && req.url === '/movimentacoes') {
         try {
             const movimentacoes = listarMovimentacoes();
